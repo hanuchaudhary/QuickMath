@@ -1,27 +1,37 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { GameMode, GameType } from "@quickmath/common";
+import { gameTitle } from "@quickmath/common";
+import { IconX } from "@tabler/icons-react";
 import { MathPrompt } from "@/components/math-prompt";
 import { FlashAnzanBoard, MindSnapBoard } from "@/components/memory-play";
+import { ROUND_BOARDS } from "@/components/games/round-boards";
+import { gameTypeCard } from "@/components/game-types";
 import { UserAvatar } from "@/components/user-avatar";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Input } from "@/components/ui/input";
+import { ThreeDButton } from "@/components/ui/3d-button";
 import { useAuthStore } from "@/stores/auth.store";
 import { useGameStore } from "@/stores/game.store";
 import { evaluatePrompt } from "@/lib/math-prompt";
-import { cn } from "@/lib/utils";
 import { arenaPath, readGameQuery } from "@/lib/game-params";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { IconX } from "@tabler/icons-react";
-import { Input } from "@/components/ui/input";
-import { ThreeDButton } from "@/components/ui/3d-button";
+import { cn } from "@/lib/utils";
+import { SoundToggle } from "@/components/ui/sound";
 
 export function PlaygroundPage() {
   const { roomId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const { type, mode } = readGameQuery(location.search);
-  const { user } = useAuthStore();
-  const { room, connected, hydrated, pendingResume, forfeit } = useGameStore();
-  const { question, stats, lastShakeAt, answer } = useGameStore();
+  const user = useAuthStore((s) => s.user);
+  const room = useGameStore((s) => s.room);
+  const connected = useGameStore((s) => s.connected);
+  const hydrated = useGameStore((s) => s.hydrated);
+  const pendingResume = useGameStore((s) => s.pendingResume);
+  const forfeit = useGameStore((s) => s.forfeit);
+  const question = useGameStore((s) => s.question);
+  const stats = useGameStore((s) => s.stats);
+  const lastShakeAt = useGameStore((s) => s.lastShakeAt);
+  const answer = useGameStore((s) => s.answer);
   const [value, setValue] = useState("");
   const [now, setNow] = useState(Date.now());
   const [tapOut, setTapOut] = useState(false);
@@ -41,25 +51,8 @@ export function PlaygroundPage() {
   }, [now, room]);
 
   const me = room?.players.find((p) => p.id === user?.id) ?? room?.players[0];
-  const opponents = room?.players.filter((p) => p.id !== user?.id);
+  const opponents = room?.players.filter((p) => p.id !== me?.id) ?? [];
   const myScore = stats.find((s) => s.userId === me?.id)?.score ?? 0;
-  const minutes = String(Math.floor(remaining / 60));
-  const seconds = String(remaining % 60).padStart(2, "0");
-
-  function expectedAnswer() {
-    if (question?.answer !== undefined) return question.answer;
-    if (!question?.prompt) return null;
-    return evaluatePrompt(question.prompt);
-  }
-
-  function submitIfCorrect(raw: string) {
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed) || raw.trim() === "") return;
-    const expected = expectedAnswer();
-    if (expected === null || parsed !== expected) return;
-    answer(parsed);
-    setValue("");
-  }
 
   if (pendingResume) {
     return (
@@ -71,7 +64,7 @@ export function PlaygroundPage() {
 
   if (!hydrated || !connected) {
     return (
-      <div className="grid min-h-dvh place-items-center text-white/40 font-display text-2xl">
+      <div className="grid min-h-dvh place-items-center font-display text-2xl text-white/40">
         Reconnecting...
       </div>
     );
@@ -79,67 +72,82 @@ export function PlaygroundPage() {
 
   if (!room || room.id !== roomId) {
     return (
-      <div className="grid min-h-dvh place-items-center text-white/40">
-        <button className="bg-red-400 px-4 py-2 rounded-md font-display text-background text-3xl ring-3 ring-red-400 border-4 border-background" type="button" onClick={() => navigate(arenaPath(type, mode))}>
+      <div className="grid min-h-dvh place-items-center">
+        <ThreeDButton type="button" className="w-fit px-6 py-2 text-3xl" onClick={() => navigate(arenaPath(type, mode))}>
           Return to arena
-        </button>
+        </ThreeDButton>
       </div>
     );
   }
 
-  const memory = room.gameType === GameType.MEMORY;
+  const card = gameTypeCard(room.gameType);
+  const total = room.gameConfig.timeLimit;
+  const percent = total > 0 ? (remaining / total) * 100 : 0;
+  const shakeKey = lastShakeAt;
+  const RoundBoard = question ? ROUND_BOARDS[question.kind] : undefined;
+
+  function submitMath(raw: string) {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || raw.trim() === "") return;
+    const expected = question?.answer ?? (question?.prompt ? evaluatePrompt(question.prompt) : null);
+    if (expected === null || expected === undefined || parsed !== expected) return;
+    answer(parsed);
+    setValue("");
+  }
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center px-6 pt-10">
-      <ThreeDButton
-        type="button"
-        onClick={() => setTapOut(true)}
-        className="absolute md:top-6 md:right-6 top-24 bg-red-400 border-red-300 text-secondary cursor-pointer w-fit p-2 md:size-auto size-8 flex items-center justify-center"
-      >
-        <span className="hidden md:block">
-          Tap Out
-        </span>
-        <span className="block md:hidden">
-          <IconX size={16} />
-        </span>
-      </ThreeDButton>
-      <div className="w-full max-w-xl grid grid-cols-3 place-items-center">
-        <PlayerHud
-          name={me?.username ?? "You"}
-          avatar={me?.avatar}
-          score={myScore}
-          align="left"
-          isMe={me?.id === user?.id}
-        />
-        <div className="rounded-lg bg-background px-4 py-1 font-display text-2xl font-bold tracking-[0.15em] text-white border border-b-4 border-neutral-700 w-fit">
-          {minutes}:{seconds}
+    <div className="relative flex min-h-dvh flex-col items-center px-4 pt-6 sm:px-6">
+      <div className="flex w-full max-w-3xl items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className={cn("subheading", card.text)}>{card.label}</p>
+          <h1 className="truncate font-display text-3xl leading-none sm:text-4xl">
+            {gameTitle(room.gameType, room.gameMode)}
+          </h1>
         </div>
-        <div className="flex items-center -space-x-6">
-          {opponents && opponents.length > 0 && (
-            opponents.slice(0, 3).map((opponent) => (
+        <div className="flex items-center gap-2">
+        <SoundToggle className="size-9 rounded-lg text-white/50 hover:bg-white/5 hover:text-white" />
+        <ThreeDButton
+          type="button"
+          onClick={() => setTapOut(true)}
+          className="flex w-fit items-center gap-2 px-3 py-1.5 text-lg"
+        >
+          <IconX size={16} />
+          <span className="hidden sm:inline">Tap out</span>
+        </ThreeDButton>
+        </div>
+      </div>
+
+      <div className="mt-5 w-full max-w-3xl rounded-2xl border border-b-4 border-neutral-700 bg-secondary p-3 sm:p-4">
+        <div className="flex items-center justify-between gap-3">
+          {me ? <PlayerHud name={me.username} avatar={me.avatar} score={myScore} isMe accent={card.text} /> : <span />}
+          <div className={cn("rounded-lg border border-b-4 border-neutral-700 bg-background px-3 py-1 font-display text-3xl tabular-nums tracking-[0.12em]", remaining <= 10 && "text-red-400")}>
+            {String(Math.floor(remaining / 60))}:{String(remaining % 60).padStart(2, "0")}
+          </div>
+          <div className="flex items-center justify-end gap-3">
+            {opponents.slice(0, 3).map((opponent) => (
               <PlayerHud
-                multiple={opponents.length > 1}
                 key={opponent.id}
                 name={opponent.username}
                 avatar={opponent.avatar}
                 score={stats.find((s) => s.userId === opponent.id)?.score ?? 0}
-                align="left"
-                isMe={false}
+                compact={opponents.length > 1}
+                reverse
               />
-            ))
-          )}
+            ))}
+          </div>
+        </div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-background">
+          <div className={cn("h-full rounded-full transition-[width] duration-300 ease-linear", card.bg)} style={{ width: `${percent}%` }} />
         </div>
       </div>
 
-      <div className="relative mt-16 grid min-h-[320px] w-full max-w-lg place-items-center">
+      <div className="relative mt-10 grid min-h-[360px] w-full max-w-xl place-items-center">
         <div className="play-grid pointer-events-none absolute inset-0" />
-        {question && memory && room.gameMode === GameMode.MIND_SNAP_DUEL ? (
-          <MindSnapBoard
-            question={question}
-            onSubmit={(cells) => answer(cells)}
-            shake={Boolean(lastShakeAt)}
-          />
-        ) : question && memory && room.gameMode === GameMode.FLASH_ANZAN_DUEL ? (
+        {!question ? (
+          <p className="font-display text-3xl text-white/40">Get ready...</p>
+        ) : question.kind === "mind_snap" ? (
+          <MindSnapBoard question={question} onSubmit={(cells) => answer(cells)} shake={Boolean(lastShakeAt)} />
+        ) : question.kind === "flash_anzan" ? (
           <FlashAnzanBoard
             question={question}
             value={value}
@@ -149,15 +157,15 @@ export function PlaygroundPage() {
               setValue("");
             }}
           />
-        ) : question ? (
-          <MathPrompt prompt={question.prompt ?? ""} />
+        ) : RoundBoard ? (
+          <RoundBoard question={question} onAnswer={answer} shakeKey={shakeKey} />
         ) : (
-          <p className="text-white/40">Get ready...</p>
+          <MathPrompt prompt={question.prompt ?? ""} />
         )}
       </div>
 
-      {!memory ? (
-        <div className="mt-auto mb-16 w-full max-w-md text-center">
+      {question?.kind === "math" ? (
+        <div className="mb-16 mt-auto w-full max-w-md text-center">
           <Input
             autoFocus
             value={value}
@@ -165,18 +173,19 @@ export function PlaygroundPage() {
             onChange={(e) => {
               const next = e.target.value.replace(/[^\d-]/g, "");
               setValue(next);
-              submitIfCorrect(next);
+              submitMath(next);
             }}
             className={cn(
-              "h-14 w-full rounded-lg border border-b-4 border-neutral-700 bg-background px-4 font-display text-2xl font-bold tracking-[0.15em] text-white outline-none placeholder:text-muted-foreground focus:border-emerald-400 placeholder:text-center text-center",
+              "h-14 w-full rounded-lg border border-b-4 border-neutral-700 bg-background px-4 text-center font-display text-2xl font-bold tracking-[0.15em] text-white outline-none placeholder:text-center placeholder:text-muted-foreground focus:border-emerald-400",
               lastShakeAt ? "shake" : "",
             )}
             key={lastShakeAt}
           />
         </div>
       ) : (
-        <div className="mt-auto mb-16" />
+        <div className="mb-16 mt-auto" />
       )}
+
       <ConfirmDialog
         open={tapOut}
         eyebrow="BAIL"
@@ -195,41 +204,52 @@ export function PlaygroundPage() {
 }
 
 function PlayerHud({
-  multiple,
   name,
   avatar,
   score,
-  align,
   isMe,
+  accent,
+  compact,
+  reverse,
 }: {
   name: string;
   avatar?: string;
   score: number;
-  align: "left" | "right";
-  isMe: boolean;
-  multiple?: boolean;
+  isMe?: boolean;
+  accent?: string;
+  compact?: boolean;
+  reverse?: boolean;
 }) {
+  const previous = useRef(score);
+  const [gain, setGain] = useState<{ amount: number; key: number } | null>(null);
+
+  useEffect(() => {
+    const amount = score - previous.current;
+    previous.current = score;
+    if (amount > 0) setGain({ amount, key: Date.now() });
+  }, [score]);
+
   return (
-    <div className={cn("flex relative items-center gap-3", align === "right" && "flex-row-reverse")}>
-      <UserAvatar className={cn("ring-4", isMe && "ring-red-400")} name={name} src={avatar || undefined} />
-      {!multiple && (
-        <div className={cn(align === "right" && "text-right")}>
-          <p className="max-w-[90px] truncate text-sm font-semibold">{name}{isMe && " (You)"}</p>
-          <div className="bg-secondary size-6 flex items-center justify-center rounded-full text-xs font-semibold font-display border">
-            {score}
-          </div>
-        </div>)}
-      {multiple && (
-        <div className="flex items-center gap-2">
-          {
-            isMe && (
-              <p className="max-w-[90px] truncate text-sm font-semibold">{name}{isMe && " (You)"}</p>
-            )
-          }
-          <div className="bg-secondary absolute top-0 -left-1 size-6 flex items-center justify-center rounded-full text-xs font-semibold font-display border">
-            {score}
-          </div>
+    <div className={cn("relative flex min-w-0 items-center gap-2 sm:gap-3", reverse && "flex-row-reverse text-right")}>
+      <UserAvatar className={cn("ring-4", isMe ? "ring-red-400" : "ring-neutral-700")} name={name} src={avatar || undefined} />
+      {!compact && (
+        <div className="min-w-0">
+          <p className="max-w-[110px] truncate text-sm font-semibold">
+            {name}
+            {isMe && <span className="text-muted-foreground"> (you)</span>}
+          </p>
+          <p className={cn("font-display text-2xl leading-none tabular-nums", accent)}>{score}</p>
         </div>
+      )}
+      {compact && (
+        <span className="absolute -top-2 -right-2 grid min-w-6 place-items-center rounded-full border bg-background px-1 font-display text-sm">
+          {score}
+        </span>
+      )}
+      {gain && (
+        <span key={gain.key} className={cn("score-pop pointer-events-none absolute -top-6 font-display text-2xl text-lime", reverse ? "right-0" : "left-10")}>
+          +{gain.amount}
+        </span>
       )}
     </div>
   );

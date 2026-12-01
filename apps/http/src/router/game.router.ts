@@ -16,6 +16,7 @@ export function serializeGame(
     endedAt: Date | null;
     timeLimit: number;
     createdAt: Date;
+    winnerId?: string | null;
     players: {
       score: number;
       questionsAnswered: number;
@@ -38,6 +39,8 @@ export function serializeGame(
     endedAt: game.endedAt,
     timeLimit: game.timeLimit,
     createdAt: game.createdAt,
+    winnerId: game.winnerId ?? null,
+    result: !game.winnerId ? "DRAW" : game.winnerId === userId ? "WIN" : "LOSS",
     score: me?.score ?? 0,
     questionsAnswered: me?.questionsAnswered ?? 0,
     opponents: opponents.map((p) => ({

@@ -1,0 +1,12 @@
+-- AlterEnum
+ALTER TYPE "GameMode" RENAME VALUE 'DUEL' TO 'DUELS';
+ALTER TYPE "GameMode" ADD VALUE 'MIND_SNAP_DUEL';
+ALTER TYPE "GameMode" ADD VALUE 'FLASH_ANZAN_DUEL';
+
+-- CreateEnum
+CREATE TYPE "GameOrigin" AS ENUM ('QUEUE', 'ROOM', 'CHALLENGE');
+
+-- AlterTable
+ALTER TABLE "Game" ADD COLUMN "origin" "GameOrigin" NOT NULL DEFAULT 'QUEUE',
+ADD COLUMN "winnerId" TEXT,
+ADD COLUMN "config" JSONB;

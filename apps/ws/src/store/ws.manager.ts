@@ -6,9 +6,9 @@ import type { UserManager } from "./user.manager";
 export class WsManager {
   constructor(private userManager: UserManager) {}
 
-  authenticate(token: string, socket: WebSocket): User | null {
+  async authenticate(token: string, socket: WebSocket): Promise<User | null> {
     try {
-      const decoded = verifyToken(token) as {
+      const decoded = (await verifyToken(token)) as {
         id: string;
         username: string;
         avatar: string;

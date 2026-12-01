@@ -9,7 +9,7 @@ export interface Question {
   difficulty: Difficulty;
 }
 
-function randInt(min: number, max: number): number {
+export function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
@@ -80,7 +80,7 @@ function hardQuestion(): { question: string; answer: number } {
   return { question: `${a} + ${b} * ${c}`, answer: a + b * c };
 }
 
-function generateOne(id: number, difficulty: Difficulty): Question {
+export function generateOne(id: number, difficulty: Difficulty): Question {
   const generator =
     difficulty === "easy" ? easyQuestion : difficulty === "medium" ? mediumQuestion : hardQuestion;
 

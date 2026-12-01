@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { gameTitle } from "@quickmath/common";
+import { GAME_MODE_COPY, gameTitle } from "@quickmath/common";
+import { GAME_DEMOS } from "@/components/demos/game-demos";
+import { gameTypeCard } from "@/components/game-types";
 import { UserAvatar } from "@/components/user-avatar";
 import { useAuthStore } from "@/stores/auth.store";
 import { useGameStore } from "@/stores/game.store";
@@ -50,11 +52,14 @@ export function MatchmakingPage() {
   }, [room?.id, room?.status]);
 
   const title = gameTitle(gameType, resolvedMode);
+  const card = gameTypeCard(gameType);
+  const Demo = GAME_DEMOS[resolvedMode];
 
   return (
-    <div className="grid min-h-dvh place-items-center px-6">
-      <div className="w-full max-w-lg rounded-[32px] bg-secondary p-10 text-center">
-        <p className="text-xs font-semibold text-red-400">{gameType ?? "GAME"}</p>
+    <div className="grid min-h-dvh place-items-center px-4 py-10">
+      <div className="grid w-full max-w-5xl items-center gap-8 lg:grid-cols-2">
+      <div className="w-full rounded-[32px] border border-b-8 border-neutral-700 bg-secondary p-8 text-center sm:p-10">
+        <p className={`text-xs font-semibold ${card.text}`}>{card.label.toUpperCase()}</p>
         <h1 className="mt-3 font-display text-6xl font-bold tracking-tighter">{title}</h1>
         <p className="mt-2 subheading text-xs! font-semibold!">
           {room?.status === "STARTING"
@@ -101,6 +106,15 @@ export function MatchmakingPage() {
         >
           Cancel
         </ThreeDButton>
+      </div>
+      <div>
+        <p className="subheading">While you wait</p>
+        <h2 className="font-display text-5xl leading-none">How it plays</h2>
+        <p className="mt-2 max-w-md text-sm text-muted-foreground">{GAME_MODE_COPY[resolvedMode].blurb}</p>
+        <div className="mt-5 overflow-hidden rounded-3xl border border-b-4 border-neutral-700 bg-background">
+          {Demo ? <Demo fill /> : null}
+        </div>
+      </div>
       </div>
     </div>
   );

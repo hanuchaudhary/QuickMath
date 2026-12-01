@@ -7,6 +7,7 @@ import type {
   PublicQuestion,
 } from "@quickmath/common";
 import type { Difficulty, Question } from "./math";
+import type { RoundSpec } from "./rounds";
 
 export type RoomStatus = "WAITING" | "STARTING" | "PLAYING" | "FINISHED" | "EXITED";
 
@@ -26,6 +27,7 @@ export type PlayerState = {
   memoryPhase?: "memorize" | "recall";
   memoryPhaseEndsAt?: number;
   memoryStartedAt?: number;
+  progress?: number;
 };
 
 export type MemoryCell = {
@@ -65,6 +67,7 @@ export type GameRoom = {
 
   hostId: string;
   isPrivate: boolean;
+  origin: "QUEUE" | "ROOM" | "CHALLENGE";
   joinCode?: string;
 
   players: string[];
@@ -72,6 +75,7 @@ export type GameRoom = {
   questions: Question[];
   memoryPuzzles?: MemoryPuzzle[];
   memoryRound?: MemoryRound;
+  rounds?: RoundSpec[];
   startedAt?: number;
   endedAt?: number;
   currentQuestion?: {

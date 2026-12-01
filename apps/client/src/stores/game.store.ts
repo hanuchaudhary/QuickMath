@@ -212,7 +212,9 @@ function applyMessage(
       break;
     case WsEvent.ExitCustomRoom:
       set({
-        room: applyRoom(message.data),
+        room: message.data ? applyRoom(message.data) : null,
+        question: null,
+        stats: [],
         winnerId: null,
         error: null,
         hydrated: true,
@@ -243,6 +245,12 @@ function applyMessage(
         ),
         hydrated: true,
       });
+      break;
+
+    case WsEvent.AnswerRejected:
+      if (get().question?.id === message.data.questionId) {
+        set({ lastShakeAt: Date.now() });
+      }
       break;
 
     case WsEvent.Error:
@@ -369,19 +377,12 @@ export const useGameStore = create<GameState>((set, get) => ({
   answer: (value) => {
     const { room, question, socket } = get();
     if (!room || !question || !socket) return;
-    const previousId = question.id;
     socket.send(
       JSON.stringify({
         type: WsEvent.AnswerQuestion,
         payload: { gameId: room.id, questionId: question.id, answer: value },
       }),
     );
-    window.setTimeout(() => {
-      const next = get().question;
-      if (next && next.id === previousId && get().room?.status === "PLAYING") {
-        set({ lastShakeAt: Date.now() });
-      }
-    }, 120);
   },
   startCustomRoom: (roomId: string) => {
     get().socket?.send(

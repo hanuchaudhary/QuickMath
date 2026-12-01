@@ -7,6 +7,10 @@ export class UserManager {
     this.users.set(user.id, user);
   }
 
+  removeUser(id: string) {
+    this.users.delete(id);
+  }
+
   getUser(id: string) {
     return this.users.get(id);
   }

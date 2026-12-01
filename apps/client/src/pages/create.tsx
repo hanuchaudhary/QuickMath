@@ -45,7 +45,7 @@ export default function CreateRoomPage() {
                         difficulty:
                             config.gameConfig.difficulty,
                         timeLimit:
-                            config.gameConfig.timeLimit * 60,
+                            config.gameConfig.timeLimit,
                         maxPlayers:
                             config.gameConfig.maxPlayers,
                     },

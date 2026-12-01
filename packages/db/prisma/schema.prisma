@@ -21,8 +21,24 @@ enum GameType {
 
 enum GameMode {
   DEFAULT
-  DUEL
+  DUELS
   FASTEST_FINGER_FIRST
+  MIND_SNAP_DUEL
+  FLASH_ANZAN_DUEL
+  HIGHER_LOWER
+  MISSING_NUMBER
+  NUMBER_RECALL
+  ECHO_GRID
+  COLOR_CLASH
+  ODD_ONE_OUT
+  NUMBER_HUNT
+  QUICK_BALANCE
+}
+
+enum GameOrigin {
+  QUEUE
+  ROOM
+  CHALLENGE
 }
 
 enum GameStatus {
@@ -43,6 +59,29 @@ model User {
   updatedAt DateTime @updatedAt
 
   gamePlayers GamePlayer[]
+  gamesWon    Game[]          @relation("GameWinner")
+  gameStats   UserGameStats[]
+}
+
+model UserGameStats {
+  userId String
+  type   GameType
+  mode   GameMode
+
+  played     Int @default(0)
+  wins       Int @default(0)
+  losses     Int @default(0)
+  draws      Int @default(0)
+  bestScore  Int @default(0)
+  totalScore Int @default(0)
+
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, mode])
+  @@index([mode, bestScore])
+  @@index([mode, wins])
 }
 
 model Game {
@@ -50,6 +89,11 @@ model Game {
   type   GameType
   mode   GameMode   @default(DEFAULT)
   status GameStatus @default(WAITING)
+  origin GameOrigin @default(QUEUE)
+
+  winnerId String?
+  winner   User?   @relation("GameWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  config   Json?
 
   startedAt DateTime?
   endedAt   DateTime?
@@ -64,6 +108,7 @@ model Game {
 
   @@index([status])
   @@index([type, status])
+  @@index([createdAt])
 }
 
 model GamePlayer {

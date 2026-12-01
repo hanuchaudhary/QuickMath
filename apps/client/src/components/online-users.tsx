@@ -31,7 +31,7 @@ export function OnlineUsers() {
                         to="/online"
                         className="flex size-18 bg-red-400 rounded-full items-center justify-center text-background font-display text-4xl font-bold"
                     >
-                        +{20 - rail.length}
+                        +{rail.length - 20}
                     </Link>
                 )
             }

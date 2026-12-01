@@ -1,22 +1,40 @@
 import type { RoomChallenge } from "@quickmath/common";
 import type { GameRoom, PlayerState } from "../utils/types";
 
+export const CHALLENGE_TTL_MS = 1000 * 15;
+
 export class RoomManager {
   private rooms: Map<string, GameRoom> = new Map();
   private roomStates: Map<string, Map<string, PlayerState>> = new Map();
   private userRooms: Map<string, string> = new Map();
   private roomChallenges: Map<string, RoomChallenge> = new Map();
+  private joinCodes: Map<string, string> = new Map();
 
   addChallenge(challenge: RoomChallenge) {
+    this.pruneChallenges();
     this.roomChallenges.set(challenge.id, challenge);
   }
 
-  getChallengeByChallengedId(challengedId: string) {
-    return Array.from(this.roomChallenges.values()).find(
-      (challenge) =>
-        challenge.challenged.id === challengedId &&
-        challenge.createdAt > new Date(Date.now() - 1000 * 15),
-    );
+  findChallenge(challengerId: string, challengedId: string) {
+    this.pruneChallenges();
+    for (const challenge of this.roomChallenges.values()) {
+      if (
+        challenge.challenger.id === challengerId &&
+        challenge.challenged.id === challengedId
+      ) {
+        return challenge;
+      }
+    }
+    return undefined;
+  }
+
+  private pruneChallenges() {
+    const cutoff = Date.now() - CHALLENGE_TTL_MS;
+    for (const [id, challenge] of this.roomChallenges) {
+      if (challenge.createdAt.getTime() < cutoff) {
+        this.roomChallenges.delete(id);
+      }
+    }
   }
 
   getChallengeById(id: string) {
@@ -29,6 +47,9 @@ export class RoomManager {
 
   createRoom(room: GameRoom) {
     this.rooms.set(room.id, room);
+    if (room.joinCode) {
+      this.joinCodes.set(room.joinCode, room.id);
+    }
     if (!this.roomStates.has(room.id)) {
       this.roomStates.set(room.id, new Map());
     }
@@ -39,6 +60,11 @@ export class RoomManager {
 
   getRoom(id: string) {
     return this.rooms.get(id);
+  }
+
+  getRoomByJoinCode(joinCode: string) {
+    const roomId = this.joinCodes.get(joinCode);
+    return roomId ? this.rooms.get(roomId) : undefined;
   }
 
   getRoomByUser(userId: string) {
@@ -58,6 +84,9 @@ export class RoomManager {
         }
       }
       this.clearTimers(room);
+      if (room.joinCode && this.joinCodes.get(room.joinCode) === id) {
+        this.joinCodes.delete(room.joinCode);
+      }
     }
     this.rooms.delete(id);
     this.roomStates.delete(id);

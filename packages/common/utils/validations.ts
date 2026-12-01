@@ -24,7 +24,7 @@ export const createCustomRoomSchema = z.object({
   gameMode: z.enum(GameMode),
   gameConfig: z.object({
     difficulty: z.enum(["easy", "medium", "hard"]),
-    timeLimit: z.number().min(1).max(5),
+    timeLimit: z.number().int().min(1).max(10),
     maxPlayers: z.number().min(2).max(8),
   }),
 });

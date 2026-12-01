@@ -186,5 +186,34 @@
 }
 
 .subheading{
-  @apply font-sans text-[11px] uppercase text-muted-foreground font-medium;
+  @apply font-sans text-xs uppercase text-muted-foreground font-semibold;
+}
+
+@keyframes score-pop {
+  0% { opacity: 0; transform: translateY(8px) scale(0.6); }
+  25% { opacity: 1; transform: translateY(0) scale(1.15); }
+  100% { opacity: 0; transform: translateY(-18px) scale(1); }
+}
+.score-pop {
+  animation: score-pop 900ms ease-out both;
+}
+
+.preview-bg {
+  background: linear-gradient(to bottom, var(--secondary), transparent 92%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+.sound-slash {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 200ms ease-out;
+}
+[data-muted="true"] .sound-slash {
+  stroke-dashoffset: 0;
+}
+.sound-wave {
+  transition: opacity 160ms ease-out;
+}
+[data-muted="true"] .sound-wave {
+  opacity: 0;
 }

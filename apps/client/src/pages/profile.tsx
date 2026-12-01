@@ -1,16 +1,26 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { GameMode, gameTitle, GameType, isGameType, resolveGameMode, type CreateCustomRoomSchema } from "@quickmath/common";
+import { GameMode, gameTitle, GameType, gameTypeOfMode, isGameMode, type CreateCustomRoomSchema } from "@quickmath/common";
 import { useAuthStore } from "@/stores/auth.store";
 import { UserAvatar } from "@/components/user-avatar";
-import { NavStats } from "@/components/nav-stats";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { http } from "@/lib/http";
+import { http, type GameSummary, type ModeStats, type StatsSummary } from "@/lib/http";
 import { ThreeDButton } from "@/components/ui/3d-button";
 import { useGameStore } from "@/stores/game.store";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { gameTypeCard } from "@/components/game-types";
+import { TopPlayersPanel, winRate } from "@/components/player-panel";
+import { cn } from "@/lib/utils";
 import RoomForm from "./room-form";
 import { toast } from "sonner";
+
+const EMPTY_STATS: StatsSummary = { gamesPlayed: 0, wins: 0, losses: 0, draws: 0, totalScore: 0, rank: 0 };
+
+const RESULT_STYLE = {
+  WIN: "bg-green-400 border-green-300",
+  LOSS: "bg-red-400 border-red-300",
+  DRAW: "bg-neutral-300 border-neutral-200",
+} as const;
 
 export function ProfilePage() {
   const { username: routeName } = useParams();
@@ -21,12 +31,12 @@ export function ProfilePage() {
     username: string;
     avatar?: string;
     email?: string;
+    createdAt?: string;
   } | null>(null);
   const [missing, setMissing] = useState(false);
-  const [stats, setStats] = useState({ gamesPlayed: 0, wins: 0, totalScore: 0 });
-  const [games, setGames] = useState<
-    Awaited<ReturnType<typeof http.getProfile>>["games"]
-  >([]);
+  const [stats, setStats] = useState<StatsSummary>(EMPTY_STATS);
+  const [modes, setModes] = useState<ModeStats[]>([]);
+  const [games, setGames] = useState<GameSummary[]>([]);
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   const isOwner = Boolean(me && profile && me.id === profile.id);
@@ -39,6 +49,7 @@ export function ProfilePage() {
       .then((res) => {
         setProfile(res.user);
         setStats(res.stats);
+        setModes(res.modes);
         setGames(res.games);
       })
       .catch(() => {
@@ -47,96 +58,80 @@ export function ProfilePage() {
       });
   }, [routeName]);
 
-
   return (
-    <div className="md:grid min-h-dvh grid-cols-6 md:px-8 py-6">
-      <div className="col-span-4 min-w-0 md:px-16 px-4 relative">
+    <div className="grid min-h-dvh gap-6 px-4 py-6 md:px-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0 md:px-8">
         {missing ? (
-          <div className="mt-10 rounded-3xl bg-secondary p-8">
+          <div className="mt-10 rounded-3xl border border-b-4 border-neutral-700 bg-secondary p-8">
             <p className="text-sm font-medium text-red-400">PROFILE</p>
             <h1 className="mt-4 font-display text-5xl font-bold tracking-tighter">
               PLAYER
               <br />
               NOT FOUND
             </h1>
-            <p className="mt-4 text-sm text-muted-foreground">
-              No one in QuickMath uses that handle.
-            </p>
+            <p className="mt-4 text-sm text-muted-foreground">No one in QuickMath uses that handle.</p>
           </div>
         ) : (
           <>
-            <div className="mt-8 flex items-end justify-between gap-6">
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-6 rounded-3xl border border-b-4 border-neutral-700 bg-secondary p-6">
               <div className="flex items-center gap-5">
-                <UserAvatar
-                  name={profile?.username ?? routeName ?? "Player"}
-                  src={profile?.avatar || undefined}
-                  size="lg"
-                />
+                <UserAvatar name={profile?.username ?? routeName ?? "Player"} src={profile?.avatar || undefined} size="lg" />
                 <div>
-                  {
-                    !isOwner &&
-                    <p className="subheading text-xs! font-semibold text-red-400">PLAYER</p>
-                  }
-                  <h1 className="font-display text-5xl font-bold tracking-tighter sm:text-6xl">
-                    {profile?.username ?? routeName}
-                  </h1>
-                  <p className="subheading text-xs! font-semibold!">
+                  <p className="subheading text-red-400">{stats.rank > 0 ? `Rank #${stats.rank}` : "Player"}</p>
+                  <h1 className="font-display text-5xl leading-none tracking-tighter sm:text-6xl">{profile?.username ?? routeName}</h1>
+                  <p className="subheading">
                     {isOwner && profile?.email ? profile.email : `@${profile?.username ?? routeName}`}
+                    {profile?.createdAt ? ` · joined ${new Date(profile.createdAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })}` : ""}
                   </p>
                 </div>
               </div>
               {isOwner ? (
                 <ThreeDButton
                   type="button"
-                  className="bg-neutral-600 border-neutral-500 text-white py-2 w-fit px-10"
+                  variant="tertiary"
+                  className="w-fit border-neutral-500 bg-neutral-600 px-10 py-2 text-white hover:bg-neutral-500"
                   onClick={() => setConfirmLogout(true)}
                 >
                   Log out
                 </ThreeDButton>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <ChallengeFormDialog challengedId={profile?.id!} challengedUsername={profile?.username!} />
-                </div>
-              )}
-            </div>
-
-            <div className="mt-8 grid grid-cols-3 gap-3">
-              <Stat label="Games" value={stats.gamesPlayed} />
-              <Stat label="Wins" value={stats.wins} />
-              <Stat label="Score" value={stats.totalScore} />
-            </div>
-
-            <p className="mt-8 mb-3 px-2 subheading text-xs! font-semibold!">
-              MATCH HISTORY
-            </p>
-            <div className="space-y-3">
-              {games.map((game) => (
-                <div
-                  key={game.id}
-                  className="flex items-center justify-between rounded-3xl bg-secondary px-5 py-4"
-                >
-                  <div>
-                    <p className="font-display text-2xl tracking-tight">
-                      {isGameType(game.type)
-                        ? gameTitle(game.type, resolveGameMode(game.type, game.mode))
-                        : game.type}
-                    </p>
-                    <p className="subheading text-xs! font-semibold!">
-                      vs {game.opponents.map((o) => o.username).join(", ") || "—"}
-                    </p>
-                  </div>
-                  <p className="font-mono text-xl tabular-nums text-red-400">{game.score}</p>
-                </div>
-              ))}
-              {games.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No matches yet.</p>
+              ) : profile ? (
+                <ChallengeFormDialog challengedId={profile.id} challengedUsername={profile.username} />
               ) : null}
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat label="Played" value={stats.gamesPlayed} />
+              <Stat label="Wins" value={stats.wins} tone="text-green-400" />
+              <Stat label="Win rate" value={`${winRate(stats)}%`} />
+              <Stat label="Total score" value={stats.totalScore} tone="text-red-400" />
+            </div>
+
+            <h2 className="mt-10 mb-3 font-display text-4xl">By game</h2>
+            {modes.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No games finished yet.</p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                {modes.map((row) => (
+                  <ModeTile key={row.mode} row={row} />
+                ))}
+              </div>
+            )}
+
+            <h2 className="mt-10 mb-3 font-display text-4xl">Match history</h2>
+            <div className="space-y-2">
+              {games.map((game) => (
+                <MatchRow key={game.id} game={game} />
+              ))}
+              {games.length === 0 ? <p className="text-sm text-muted-foreground">No matches yet.</p> : null}
             </div>
           </>
         )}
       </div>
 
-      <NavStats selected={{ text: "text-red-400" }} />
+      <aside className="flex flex-col gap-4 xl:sticky xl:top-6 xl:self-start">
+        <TopPlayersPanel limit={8} />
+      </aside>
+
       <ConfirmDialog
         open={confirmLogout}
         title="LOG OUT?"
@@ -148,15 +143,66 @@ export function ProfilePage() {
           void logout();
         }}
       />
-    </div >
+    </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
   return (
-    <div className="rounded-3xl bg-secondary p-5">
-      <p className="subheading text-xs! font-semibold!">{label}</p>
-      <p className="mt-2 font-display text-4xl tracking-tighter">{value}</p>
+    <div className="rounded-3xl border border-b-4 border-neutral-700 bg-secondary p-5">
+      <p className="subheading">{label}</p>
+      <p className={cn("mt-2 font-display text-5xl leading-none tracking-tight", tone)}>{value}</p>
+    </div>
+  );
+}
+
+function ModeTile({ row }: { row: ModeStats }) {
+  const card = gameTypeCard(row.type);
+  return (
+    <div className="overflow-hidden rounded-2xl border border-b-4 border-neutral-700 bg-secondary">
+      <div className={cn("h-1.5", card.bg)} />
+      <div className="p-4">
+        <p className={cn("subheading", card.text)}>{card.label}</p>
+        <p className="font-display text-2xl leading-tight">{gameTitle(row.type, row.mode)}</p>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <MiniStat label="Played" value={row.played} />
+          <MiniStat label="W / L" value={`${row.wins}/${row.losses}`} />
+          <MiniStat label="Best" value={row.bestScore} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="rounded-xl bg-background px-2 py-1.5">
+      <p className="font-display text-xl leading-none">{value}</p>
+      <p className="subheading whitespace-nowrap text-[10px]">{label}</p>
+    </div>
+  );
+}
+
+function MatchRow({ game }: { game: GameSummary }) {
+  const mode = isGameMode(game.mode) ? game.mode : null;
+  const type = mode ? gameTypeOfMode(mode) : GameType.MATHS;
+  const card = gameTypeCard(type);
+  return (
+    <div className="flex items-center gap-4 rounded-2xl border border-b-4 border-neutral-700 bg-secondary px-4 py-3">
+      <span className={cn("w-16 rounded-lg border border-b-4 py-0.5 text-center font-display text-lg text-secondary", RESULT_STYLE[game.result])}>
+        {game.result}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-display text-2xl leading-tight">{mode ? gameTitle(type, mode) : game.mode}</p>
+        <p className="subheading truncate">
+          <span className={card.text}>{card.label}</span> · vs {game.opponents.map((o) => o.username).join(", ") || "-"} ·{" "}
+          {new Date(game.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+        </p>
+      </div>
+      <div className="text-right">
+        <p className="font-display text-3xl leading-none tabular-nums text-red-400">{game.score}</p>
+        <p className="subheading">{game.opponents.map((o) => o.score).join(" / ") || "-"}</p>
+      </div>
     </div>
   );
 }

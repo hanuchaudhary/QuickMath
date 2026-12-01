@@ -33,6 +33,7 @@ export const WsEvent = {
   DeclineChallenge: "DECLINE_CHALLENGE",
   ChallengeAccepted: "CHALLENGE_ACCEPTED",
   ChallengeDeclined: "CHALLENGE_DECLINED",
+  AnswerRejected: "ANSWER_REJECTED",
 } as const;
 
 export type WsEvent = (typeof WsEvent)[keyof typeof WsEvent];
@@ -43,7 +44,20 @@ export type PublicUser = {
   avatar: string;
 };
 
-export type RoundKind = "math" | "mind_snap" | "flash_anzan";
+export type RoundKind =
+  | "math"
+  | "mind_snap"
+  | "flash_anzan"
+  | "higher_lower"
+  | "missing_number"
+  | "number_recall"
+  | "echo_grid"
+  | "color_clash"
+  | "odd_one_out"
+  | "number_hunt"
+  | "quick_balance";
+
+export type RoundOption = { label: string; color?: string };
 export type RoundPhase = "memorize" | "recall" | "flash" | "answer";
 
 export type PublicQuestion = {
@@ -54,6 +68,10 @@ export type PublicQuestion = {
   answer?: number;
   grid?: { size: number; cells?: number[]; targetCount?: number };
   sequence?: number[];
+  options?: RoundOption[];
+  color?: string;
+  target?: number;
+  progress?: number;
   phase?: RoundPhase;
   phaseEndsAt?: number;
 };
@@ -162,9 +180,10 @@ export type ServerMessage =
       data: { roomId: string; stats: RawStat[]; winnerId?: string | null };
     }
   | { type: typeof WsEvent.Error; data: string }
+  | { type: typeof WsEvent.AnswerRejected; data: { questionId: number } }
   | { type: typeof WsEvent.CustomRoomCreated; data: RoomSnapshot }
   | { type: typeof WsEvent.UserJoinedCustomRoom; data: RoomSnapshot }
-  | { type: typeof WsEvent.ExitCustomRoom; data: RoomSnapshot }
+  | { type: typeof WsEvent.ExitCustomRoom; data: RoomSnapshot | null }
   | { type: typeof WsEvent.StartCustomRoom; data: RoomSnapshot }
   | { type: typeof WsEvent.JoinCustomRoom; data: RoomSnapshot }
   | { type: typeof WsEvent.CreateCustomRoom; data: RoomSnapshot }

@@ -1,5 +1,9 @@
 import { useState } from "react";
 import { Plus, Users } from "lucide-react";
+import { GAME_MODES_BY_TYPE, GameMode, gameTitle, gameTypeOfMode } from "@quickmath/common";
+import { OnlineDuelPanel, TopPlayersPanel } from "@/components/player-panel";
+import { gameTypeCard } from "@/components/game-types";
+import { cn } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
 
 import { BackButton } from "@/components/ui/back";
@@ -8,6 +12,7 @@ import { Input } from "@/components/ui/input";
 
 export function CompetePage() {
   const [roomCode, setRoomCode] = useState("");
+  const [duelMode, setDuelMode] = useState<GameMode>(GameMode.DUEL);
   const navigate = useNavigate();
 
   function handleJoinRoom() {
@@ -22,7 +27,7 @@ export function CompetePage() {
 
   return (
     <div className="min-h-dvh bg-background px-6 text-white">
-      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-3xl flex-col justify-center">
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-4xl flex-col justify-center py-10">
         <div className="mb-10">
           <BackButton
             to="/arena"
@@ -40,7 +45,7 @@ export function CompetePage() {
         </div>
 
         <div className="grid gap-5 md:grid-cols-2">
-          <div className="rounded-3xl bg-secondary p-6 border-neutral-700">
+          <div className="rounded-3xl border border-b-4 border-neutral-700 bg-secondary p-6">
             <div className="flex size-10 items-center justify-center rounded-lg bg-red-400 text-secondary border border-b-4 border-red-300">
               <Plus className="size-6 stroke-2" />
             </div>
@@ -64,7 +69,7 @@ export function CompetePage() {
             </ThreeDButton>
           </div>
 
-          <div className="rounded-3xl bg-secondary p-6">
+          <div className="rounded-3xl border border-b-4 border-neutral-700 bg-secondary p-6">
             <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-400 text-secondary border border-b-4 border-emerald-300">
               <Users className="size-6 stroke-2" />
             </div>
@@ -102,6 +107,34 @@ export function CompetePage() {
                 JOIN
               </ThreeDButton>
             </div>
+          </div>
+        </div>
+
+        <div className="mt-10">
+          <h2 className="font-display text-4xl">Call someone out</h2>
+          <p className="subheading">Pick a game, then hit duel on anyone online.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {Object.values(GAME_MODES_BY_TYPE).flat().map((mode) => {
+              const card = gameTypeCard(gameTypeOfMode(mode));
+              const active = duelMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setDuelMode(mode)}
+                  className={cn(
+                    "rounded-full border border-b-4 px-3 py-1 font-display text-lg transition",
+                    active ? cn(card.bg, card.border, "text-secondary") : "border-neutral-700 bg-secondary text-white/70 hover:text-white",
+                  )}
+                >
+                  {gameTitle(gameTypeOfMode(mode), mode)}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <OnlineDuelPanel mode={duelMode} limit={8} />
+            <TopPlayersPanel mode={duelMode} />
           </div>
         </div>
       </div>

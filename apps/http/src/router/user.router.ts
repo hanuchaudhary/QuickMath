@@ -58,30 +58,43 @@ userRouter.patch("/me", async (req: Request, res: Response) => {
   }
 });
 
+async function userStats(userId: string) {
+  const modes = await prisma.userGameStats.findMany({
+    where: { userId },
+    orderBy: { played: "desc" },
+  });
+  const totals = modes.reduce(
+    (sum, row) => ({
+      gamesPlayed: sum.gamesPlayed + row.played,
+      wins: sum.wins + row.wins,
+      losses: sum.losses + row.losses,
+      draws: sum.draws + row.draws,
+      totalScore: sum.totalScore + row.totalScore,
+    }),
+    { gamesPlayed: 0, wins: 0, losses: 0, draws: 0, totalScore: 0 },
+  );
+  const [above] = await prisma.$queryRaw<{ count: bigint }[]>`
+    SELECT COUNT(*) AS count FROM (
+      SELECT "userId", SUM("wins") AS wins FROM "UserGameStats" GROUP BY "userId"
+    ) t WHERE t.wins > ${totals.wins}`;
+  return {
+    stats: { ...totals, rank: Number(above?.count ?? 0) + 1 },
+    modes: modes.map((row) => ({
+      type: row.type,
+      mode: row.mode,
+      played: row.played,
+      wins: row.wins,
+      losses: row.losses,
+      draws: row.draws,
+      bestScore: row.bestScore,
+      totalScore: row.totalScore,
+    })),
+  };
+}
+
 userRouter.get("/me/stats", async (req: Request, res: Response) => {
   try {
-    const players = await prisma.gamePlayer.findMany({
-      where: { userId: req.user!.id },
-      include: {
-        game: {
-          include: { players: true },
-        },
-      },
-    });
-
-    const finished = players.filter((p) => p.game.status === "FINISHED");
-    const wins = finished.filter((p) =>
-      p.game.players.every((other) => other.userId === p.userId || other.score < p.score),
-    ).length;
-    const totalScore = players.reduce((sum, p) => sum + p.score, 0);
-
-    res.status(200).json({
-      stats: {
-        gamesPlayed: players.length,
-        wins,
-        totalScore,
-      },
-    });
+    res.status(200).json(await userStats(req.user!.id));
   } catch {
     res.status(500).json({ message: "Internal server error" });
   }
@@ -98,33 +111,11 @@ userRouter.get("/:username", async (req: Request, res: Response) => {
       return;
     }
 
-    const isOwner = profile.id === req.user!.id;
-    const payload: {
-      user: {
-        id: string;
-        username: string;
-        avatar: string;
-        email?: string;
-      };
-      stats: { gamesPlayed: number; wins: number; totalScore: number };
-      games: ReturnType<typeof serializeGame>[];
-    } = {
-      user: {
-        id: profile.id,
-        username: profile.username,
-        avatar: profile.avatar,
-        ...(isOwner ? { email: profile.email } : {}),
-      },
-      stats: { gamesPlayed: 0, wins: 0, totalScore: 0 },
-      games: [],
-    };
-
-    try {
-      const players = await prisma.gamePlayer.findMany({
-        where: { userId: profile.id },
+    const [summary, players] = await Promise.all([
+      userStats(profile.id),
+      prisma.gamePlayer.findMany({
+        where: { userId: profile.id, game: { status: "FINISHED" } },
         select: {
-          score: true,
-          questionsAnswered: true,
           game: {
             select: {
               id: true,
@@ -135,6 +126,7 @@ userRouter.get("/:username", async (req: Request, res: Response) => {
               endedAt: true,
               timeLimit: true,
               createdAt: true,
+              winnerId: true,
               players: {
                 select: {
                   score: true,
@@ -149,37 +141,20 @@ userRouter.get("/:username", async (req: Request, res: Response) => {
         },
         orderBy: { joinedAt: "desc" },
         take: 20,
-      });
+      }),
+    ]);
 
-      const finished = players.filter((p) => p.game.status === "FINISHED");
-      payload.stats = {
-        gamesPlayed: players.length,
-        wins: finished.filter((p) =>
-          p.game.players.every(
-            (other) => other.user.id === profile.id || other.score < p.score,
-          ),
-        ).length,
-        totalScore: players.reduce((sum, p) => sum + p.score, 0),
-      };
-      payload.games = players.map((p) => serializeGame(p.game, profile.id));
-    } catch (err) {
-      console.error("Profile games lookup failed", err);
-      try {
-        const rows = await prisma.gamePlayer.findMany({
-          where: { userId: profile.id },
-          select: { score: true },
-        });
-        payload.stats = {
-          gamesPlayed: rows.length,
-          wins: 0,
-          totalScore: rows.reduce((sum, row) => sum + row.score, 0),
-        };
-      } catch (statsErr) {
-        console.error("Profile stats lookup failed", statsErr);
-      }
-    }
-
-    res.status(200).json(payload);
+    res.status(200).json({
+      user: {
+        id: profile.id,
+        username: profile.username,
+        avatar: profile.avatar,
+        createdAt: profile.createdAt,
+        ...(profile.id === req.user!.id ? { email: profile.email } : {}),
+      },
+      ...summary,
+      games: players.map((p) => serializeGame(p.game, profile.id)),
+    });
   } catch (err) {
     console.error("Profile lookup failed", err);
     res.status(500).json({ message: "Internal server error" });

@@ -1,5 +1,6 @@
-import { useEffect } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import type { RoomSnapshot } from "@quickmath/common";
 import { AppShell } from "@/components/app-shell";
 import { useGameSocket } from "@/hooks/useGameSocket";
 import { getToken } from "@/lib/http";
@@ -19,9 +20,11 @@ import CreateRoomPage from "./pages/create";
 import { JoinRoomPage } from "./pages/join";
 import { ChallengePopover } from "./components/challange-popover";
 import { toast, Toaster } from "sonner";
+import { SoundEffects } from "@/components/ui/sound";
+import { GameSounds } from "@/components/game-sounds";
 
 
-function Protected({ children }: { children: React.ReactNode }) {
+function Protected() {
   const user = useAuthStore((s) => s.user);
   const loading = useAuthStore((s) => s.loading);
   useGameSocket(Boolean(user));
@@ -34,115 +37,44 @@ function Protected({ children }: { children: React.ReactNode }) {
     <AppShell>
       <MatchNavigator />
       <ResumeDuelDialog />
-      {children}
+      <Outlet />
     </AppShell>
   );
 }
 
-function MatchNavigator() {
-  const { room, pendingResume } = useGameStore();
+function roomPath(room: RoomSnapshot) {
+  if (room.status === "PLAYING") return playPath(room.gameType, room.gameMode, room.id);
+  if (room.status === "FINISHED") return playPath(room.gameType, room.gameMode, room.id, true);
+  if (room.isPrivate) return `/compete/join?joinCode=${room.joinCode}`;
+  return playPath(room.gameType, room.gameMode);
+}
 
+function MatchNavigator() {
+  const room = useGameStore((s) => s.room);
+  const pendingResume = useGameStore((s) => s.pendingResume);
   const navigate = useNavigate();
   const location = useLocation();
+  const lastKey = useRef<string | null>(null);
 
   useEffect(() => {
     if (pendingResume) return;
-    if (!room) return;
-    if (room.isPrivate) {
-      if (room.status === "EXITED") {
-        navigate("/compete", { replace: true });
-        return;
-      }
-
-      if (room.status === "WAITING" || room.status === "STARTING") {
-        const path = `/compete/join?joinCode=${room.joinCode}`;
-
-        if (`${location.pathname}${location.search}` !== path) {
-          navigate(path, { replace: true });
-        }
-
-        return;
-      }
-
-      if (room.status === "PLAYING") {
-        const path = playPath(
-          room.gameType,
-          room.gameMode,
-          room.id
-        );
-
-        if (`${location.pathname}${location.search}` !== path) {
-          navigate(path, { replace: true });
-        }
-
-        return;
-      }
-
-      if (room.status === "FINISHED") {
-        const path = playPath(
-          room.gameType,
-          room.gameMode,
-          room.id,
-          true
-        );
-
-        if (`${location.pathname}${location.search}` !== path) {
-          navigate(path, { replace: true });
-        }
-
-        return;
-      }
-    }
-
-    if (
-      room.status === "WAITING" ||
-      room.status === "STARTING"
-    ) {
-      const path = playPath(
-        room.gameType,
-        room.gameMode
-      );
-
-      if (`${location.pathname}${location.search}` !== path) {
-        navigate(path, { replace: true });
-      }
-
+    if (!room?.status) {
+      lastKey.current = null;
       return;
     }
 
-    if (room.status === "PLAYING") {
-      const path = playPath(
-        room.gameType,
-        room.gameMode,
-        room.id
-      );
+    const key = `${room.id}:${room.status}`;
+    const previous = lastKey.current;
+    lastKey.current = key;
 
-      if (`${location.pathname}${location.search}` !== path) {
-        navigate(path, { replace: true });
-      }
+    if (room.status !== "PLAYING" && previous === key) return;
+    if (room.status === "FINISHED" && previous !== `${room.id}:PLAYING`) return;
 
-      return;
+    const path = roomPath(room);
+    if (`${location.pathname}${location.search}` !== path) {
+      navigate(path, { replace: true });
     }
-
-    if (room.status === "FINISHED") {
-      const path = playPath(
-        room.gameType,
-        room.gameMode,
-        room.id,
-        true
-      );
-
-      if (`${location.pathname}${location.search}` !== path) {
-        navigate(path, { replace: true });
-      }
-    }
-  }, [
-    location.pathname,
-    location.search,
-    navigate,
-    pendingResume,
-    room,
-  ]);
+  }, [location.pathname, location.search, navigate, pendingResume, room]);
 
   return null;
 }
@@ -150,12 +82,9 @@ function MatchNavigator() {
 function GameNotifications() {
   const message = useGameStore((state) => state.message);
   const clearMessage = useGameStore((state) => state.clearMessage);
-  console.log(message)
 
   useEffect(() => {
     if (!message) return;
-
-    console.log("TOAST MESSAGE:", message);
 
     toast.error(message, {
       duration: 2000,
@@ -210,85 +139,26 @@ export default function App() {
   return (
     <main className="relative">
 
+      <SoundEffects>
       <BrowserRouter>
         <Boot />
+        <GameSounds />
         <ChallengePopover />
         <GameNotifications />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />
-          <Route
-            path="/arena"
-            element={
-              <Protected>
-                <ArenaPage />
-              </Protected>
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <Protected>
-                <OwnProfileRedirect />
-              </Protected>
-            }
-          />
-          <Route
-            path="/profile/:username"
-            element={
-              <Protected>
-                <ProfilePage />
-              </Protected>
-            }
-          />
-          <Route
-            path="/play"
-            element={
-              <Protected>
-                <MatchmakingPage />
-              </Protected>
-            }
-          />
-          <Route
-            path="/play/:roomId"
-            element={
-              <Protected>
-                <PlaygroundPage />
-              </Protected>
-            }
-          />
-          <Route
-            path="/play/:roomId/results"
-            element={
-              <Protected>
-                <ResultsPage />
-              </Protected>
-            }
-          />
-          <Route
-            path="/compete"
-            element={
-              <Protected>
-                <CompetePage />
-              </Protected>
-            }
-          />
-          <Route
-            path="/compete/create"
-            element={
-              <Protected>
-                <CreateRoomPage />
-              </Protected>
-            }
-          />
-          <Route
-            path="/compete/join"
-            element={
-              <Protected>
-                <JoinRoomPage />
-              </Protected>
-            }
-          />
+          <Route element={<Protected />}>
+            <Route path="/arena" element={<ArenaPage />} />
+            <Route path="/profile" element={<OwnProfileRedirect />} />
+            <Route path="/profile/:username" element={<ProfilePage />} />
+            <Route path="/play" element={<MatchmakingPage />} />
+            <Route path="/play/:roomId" element={<PlaygroundPage />} />
+            <Route path="/play/:roomId/results" element={<ResultsPage />} />
+            <Route path="/compete" element={<CompetePage />} />
+            <Route path="/compete/create" element={<CreateRoomPage />} />
+            <Route path="/compete/join" element={<JoinRoomPage />} />
+          </Route>
         </Routes>
         <Toaster toastOptions={{
           style: {
@@ -308,6 +178,7 @@ export default function App() {
         }}
         />
       </BrowserRouter>
+      </SoundEffects>
     </main>
   );
 }

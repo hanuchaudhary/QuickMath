@@ -1,4 +1,4 @@
-import { WebSocketServer } from "ws";
+import { WebSocketServer, type RawData } from "ws";
 import { WsEvent } from "@quickmath/common";
 import { RoomManager } from "./store/room.manager";
 import { UserManager } from "./store/user.manager";
@@ -13,15 +13,20 @@ const roomManager = new RoomManager();
 const wsManager = new WsManager(userManager);
 const gameManager = new GameManager(roomManager, userManager, wsManager);
 
-wss.on("connection", (ws, req) => {
-  const token = req.url?.split("?token=")[1];
+wss.on("connection", async (ws, req) => {
+  const token = new URL(req.url ?? "", "ws://localhost").searchParams.get("token");
   if (!token) {
     ws.close();
     return;
   }
 
-  const authed = wsManager.authenticate(decodeURIComponent(token), ws);
-  if (!authed) {
+  const pending: RawData[] = [];
+  const buffer = (data: RawData) => pending.push(data);
+  ws.on("message", buffer);
+
+  const authed = await wsManager.authenticate(token, ws);
+  ws.off("message", buffer);
+  if (!authed || ws.readyState !== ws.OPEN) {
     return;
   }
 
@@ -29,7 +34,7 @@ wss.on("connection", (ws, req) => {
   gameManager.reconnect(user);
   gameManager.broadcastOnline();
 
-  ws.on("message", (data) => {
+  const onMessage = (data: RawData) => {
     try {
       const parsedData = JSON.parse(data.toString());
       const { type, payload } = parsedData;
@@ -71,10 +76,13 @@ wss.on("connection", (ws, req) => {
     } catch {
       wsManager.send(user.id, {
         type: WsEvent.Error,
-        payload: "Invalid message",
+        data: "Invalid message",
       });
     }
-  });
+  };
+
+  ws.on("message", onMessage);
+  pending.forEach(onMessage);
 
   ws.on("close", () => {
     const current = userManager.getUser(user.id);

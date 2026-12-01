@@ -1,0 +1,117 @@
+.qm-demo .ss-stage {
+  overflow: hidden;
+  background: transparent;
+  color: var(--ss-text-strong);
+}
+
+.qm-demo__screen {
+  position: absolute;
+  inset: 14px 18px 0;
+}
+
+.qm-demo__hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 8px;
+}
+
+.qm-demo__player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qm-demo__score {
+  font-family: "Bebas Neue", sans-serif;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ss-text-strong);
+}
+
+.qm-demo__timer {
+  font-family: "Bebas Neue", sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  padding: 2px 10px 1px;
+  border: 1px solid #404040;
+  border-bottom-width: 3px;
+  border-radius: 8px;
+  color: var(--ss-text-strong);
+}
+
+.qm-demo__board {
+  display: grid;
+  place-items: start center;
+  height: 216px;
+  padding: 6px 4px 0;
+}
+
+.qm-label {
+  font-family: "Bebas Neue", sans-serif;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: var(--ss-text-faint);
+  text-align: center;
+}
+
+.qm-big {
+  font-family: "Bebas Neue", sans-serif;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.qm-tile {
+  display: grid;
+  place-items: center;
+  border: 1px solid #3a3a3a;
+  border-bottom-width: 4px;
+  border-radius: 10px;
+  background: #242424;
+  color: var(--ss-text-strong);
+  font-family: "Bebas Neue", sans-serif;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 120ms ease;
+}
+
+.qm-tile[data-pressed] {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.qm-tile[data-on="true"] {
+  background: var(--ss-accent);
+  border-color: color-mix(in srgb, var(--ss-accent) 70%, white);
+  color: #161616;
+}
+
+.qm-tile[data-done="true"] {
+  background: color-mix(in srgb, var(--ss-accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--ss-accent) 35%, transparent);
+  color: color-mix(in srgb, var(--ss-accent) 55%, transparent);
+}
+
+.qm-fade {
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+
+.qm-fade[data-show="false"] {
+  opacity: 0;
+  transform: scale(0.92);
+}
+
+.qm-field .ss-field__box {
+  background: #161616;
+  border-bottom-width: 3px;
+  font-family: "Bebas Neue", sans-serif;
+  font-size: 22px;
+  letter-spacing: 0.15em;
+  text-align: center;
+}
+
+.qm-demo p {
+  margin: 0;
+}
+
+.qm-demo .ss-stage {
+  mask-image: linear-gradient(to bottom, black 89%, transparent);
+}

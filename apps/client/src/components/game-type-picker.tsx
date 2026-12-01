@@ -35,7 +35,7 @@ export function GameTypePicker({
             </span>
             <p
               className={cn(
-                "font-display absolute -bottom-4 left-1/2 -translate-x-1/2 text-5xl font-bold tracking-wide uppercase transition-all duration-300 group-hover:-translate-y-7",
+                "font-display absolute -bottom-4 left-1/2 -translate-x-1/2 text-4xl font-bold tracking-wide uppercase transition-all duration-300 group-hover:-translate-y-7 2xl:text-5xl",
                 selectedId === category.id ? "-translate-y-7" : "translate-y-0",
               )}
             >

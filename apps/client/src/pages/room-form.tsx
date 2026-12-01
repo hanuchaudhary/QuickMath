@@ -167,7 +167,7 @@ export default function RoomForm({ handleGameTypeChange, config, setConfig }: {
                                     .timeLimit
                             }
                             min={1}
-                            max={60}
+                            max={10}
                             onChange={(value) =>
                                 setConfig((prev) => ({
                                     ...prev,

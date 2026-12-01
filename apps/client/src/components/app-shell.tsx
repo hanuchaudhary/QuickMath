@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { IconLayoutSidebarLeftCollapseFilled, IconLayoutSidebarRightCollapseFilled, IconLockFilled } from "@tabler/icons-react";
 import { UserAvatar } from "./user-avatar";
+import { SoundToggle } from "./ui/sound";
 import { useAuthStore } from "@/stores/auth.store";
 import { cn } from "@/lib/utils";
 
@@ -63,7 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <aside
         className={cn(
-          "flex shrink-0 flex-col border-r border-white/5 bg-background py-5 transition-[width,transform] duration-200 ease-out",
+          "flex shrink-0 flex-col border-r border-white/5 bg-background py-5 transition-[width,transform] duration-200 ease-out lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:overflow-y-auto",
           "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:w-65",
           mobileOpen ? "max-lg:translate-x-0" : "max-lg:-translate-x-full",
           compact ? "lg:w-19 lg:px-2" : "lg:w-65 lg:px-4",
@@ -137,6 +138,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
+
+        <SoundToggle
+          className={cn(
+            "mb-1 h-auto w-auto justify-start rounded-2xl py-2.5 text-white/45 hover:bg-white/5 hover:text-white",
+            compact ? "justify-center" : "gap-3 px-3",
+          )}
+        />
 
         <button
           type="button"
